@@ -1,0 +1,7 @@
+step,rows
+Orders table,99441
+Customers table,99441
+Reviews table (raw),99224
+"Reviews, latest per order",98673
+Master table,99441
+Delivered orders with a delivery date,96470

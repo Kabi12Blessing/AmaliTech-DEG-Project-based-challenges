@@ -1,0 +1,7 @@
+check,result
+Each order appears once in the master table,Yes
+Master table row count matches the orders table,Yes
+Orders with no review,768
+Delivered orders with no delivery date (excluded),8
+Canceled orders with a delivery date (excluded),6
+Orders not delivered (excluded),"2,963"
