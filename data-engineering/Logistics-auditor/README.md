@@ -14,7 +14,7 @@ Late deliveries are concentrated in a few states, mostly in the Northeast. Natio
 | Notebook (Google Colab) | [Logistics_eCommerce_Eileen.ipynb](https://colab.research.google.com/drive/1qNNxrxNfk64jf_T8E4N39WuWdwMTGFhW?usp=sharing) |
 | Notebook in this repo | [Logistics_eCommerce_Eileen.ipynb](Logistics_eCommerce_Eileen.ipynb) and [HTML export](Logistics_eCommerce_Eileen.html) |
 | Dashboard (Streamlit) | [lastmile-logistics-auditor.streamlit.app](https://lastmile-logistics-auditor.streamlit.app/) |
-| Presentation (slides, PDF) | [Last_Mile_Logistics_Audit.pdf](Last Mile Logistics Audit.pdf) |
+| Presentation (slides, PDF) | [Last_Mile_Logistics_Audit.pdf](Last_Mile_Logistics_Audit.pdf) |
 | Video walkthrough (2 min) | [YouTube](https://youtu.be/azOOJxMqOIg) |
 
 The dashboard code and the data it reads are in [`dashboard/`](dashboard/). To run it locally: `pip install -r dashboard/requirements.txt`, then `streamlit run dashboard/app.py`.
