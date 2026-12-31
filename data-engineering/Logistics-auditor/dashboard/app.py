@@ -421,16 +421,14 @@ diagram = (
 no_duplicates = check.get("Each order appears once in the master table") == "Yes" and \
     check.get("Master table row count matches the orders table") == "Yes"
 with scene("story1-join", "story-1", "Building the master table",
-           "Orders is the base table. Customers and reviews are added with left joins, so every order is kept "
-           "even if it has no review. Reviews were reduced to one per order first, because some orders were "
-           "reviewed more than once and would otherwise appear twice. National data.", anchor=True):
+           "Orders, customers and reviews are joined into one master table, so each order's location and "
+           "review score sit in the same row. National data.", anchor=True):
     st.markdown(f'<div class="diagram">{diagram}</div>', unsafe_allow_html=True)
-    result = (f"{steps['Orders table']:,} orders went in and {steps['Master table']:,} rows came out, so the joins "
-              f"created no duplicate rows." if no_duplicates else "Row counts do not match: check the joins.")
+    result = (f"{steps['Orders table']:,} orders in, {steps['Master table']:,} rows out: no duplicate rows."
+              if no_duplicates else "Row counts do not match: check the joins.")
     st.markdown(
         f'<div class="check"><span class="ms">{"check_circle" if no_duplicates else "error"}</span>'
-        f'<span class="what">{result} {check.get("Orders with no review", "0")} orders have no review and '
-        f'keep an empty review_score.</span></div>',
+        f'<span class="what">{result} {check.get("Orders with no review", "0")} orders have no review.</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -442,9 +440,9 @@ status = df["Delivery_Status"].value_counts().reindex(status_order, fill_value=0
 status["pct"] = status["orders"] / status["orders"].sum() * 100
 p = status.set_index("status")["pct"]
 with scene("story2-status", "story-2", "Orders by delivery status",
-           f"Days_Difference = estimated delivery date minus actual delivery date. Of the {scope}, "
-           f"{p['On Time']:.1f}% arrived on or before the estimate, {p['Late']:.1f}% were 1-5 days late and "
-           f"{p['Super Late']:.1f}% were more than 5 days late.", anchor=True):
+           f"{p['On Time']:.1f}% of orders arrived on or before the estimated date, {p['Late']:.1f}% were 1-5 days "
+           f"late and {p['Super Late']:.1f}% were more than 5 days late. Days_Difference is the estimated date minus "
+           f"the actual delivery date.", anchor=True):
     chart = status.iloc[::-1]
     fig = px.bar(chart, x="pct", y=[f"{status_names[st_]}: {n:,} orders" for st_, n in zip(chart["status"], chart["orders"])],
                  orientation="h", text=chart["pct"].map("{:.1f}%".format))
@@ -468,9 +466,8 @@ shown = df[delay.between(-45, 25)]
 by_delay = shown.groupby("Days_Late").size().reset_index(name="orders")
 by_delay["color"] = [EMERALD if d <= 0 else YELLOW if d <= 5 else RED for d in by_delay["Days_Late"]]
 with scene("story2-delay", "story-2", "Delivery delay compared with the estimated date",
-           f"The median order arrived {-delay.median():.0f} days before its estimated date, so most estimates "
-           f"are cautious rather than too short. The late orders are concentrated in specific states (Story 3). "
-           f"{len(df) - len(shown):,} orders more than 45 days early or 25 days late are not shown."):
+           f"The median order arrived {-delay.median():.0f} days before its estimated date. Most estimates are "
+           f"generous, and late orders are the small group to the right of the dotted line."):
     fig = go.Figure(go.Bar(x=by_delay["Days_Late"], y=by_delay["orders"], marker_color=by_delay["color"],
                            marker_line_width=0,
                            hovertemplate="Delay: %{x} days<br>Orders: %{y:,}<extra></extra>"))
@@ -487,10 +484,10 @@ with scene("story2-delay", "story-2", "Delivery delay compared with the estimate
 by_state = late_rate_by(df, "customer_state")
 top_rate = max(22, by_state["pct_late"].max())
 ranked = by_state.sort_values("pct_late", ascending=False)
-top3 = ", ".join(f"{r.customer_state} ({r.pct_late:.1f}%)" for r in ranked.head(3).itertuples())
+top3 = names([f"{r.customer_state} ({r.pct_late:.1f}%)" for r in ranked.head(3).itertuples()])
 with scene("story3-map", "story-3", "Late delivery rate by state",
-           f"Late delivery rate = late and super late orders as a share of delivered orders. Highest: {top3}. "
-           f"Hover over a state for its figures.", anchor=True):
+           f"{top3} have the highest late delivery rates. The late delivery rate is the share of delivered "
+           f"orders that arrived after the estimated date.", anchor=True):
     show(state_map(by_state, top_rate))
     html(f'<div class="bar"></div><div class="ticks"><span>0%</span><span>{top_rate / 2:.0f}%</span>'
          f'<span>{top_rate:.0f}%</span></div>Late delivery rate', "key")
@@ -498,12 +495,12 @@ with scene("story3-map", "story-3", "Late delivery rate by state",
 by_region = late_rate_by(df, "Region").sort_values("pct_late")
 worst_r, best_r = by_region.iloc[-1], by_region.iloc[0]
 if len(by_region) > 1:
-    finding = (f"The {worst_r['Region']} has the highest rate at {worst_r['pct_late']:.1f}%, "
+    finding = (f"The {worst_r['Region']} has the highest late delivery rate at {worst_r['pct_late']:.1f}%, "
                f"{worst_r['pct_late'] / best_r['pct_late']:.1f} times the {best_r['Region']} "
-               f"({best_r['pct_late']:.1f}%). The dotted line is the national rate of {national_late:.1f}%.")
+               f"({best_r['pct_late']:.1f}%). The dotted line shows the national rate of {national_late:.1f}%.")
 else:
-    finding = (f"{worst_r['pct_late']:.1f}% of orders in the {worst_r['Region']} were delivered after the "
-               f"estimated date. The dotted line is the national rate of {national_late:.1f}%.")
+    finding = (f"{worst_r['pct_late']:.1f}% of orders in the {worst_r['Region']} were delivered late. "
+               f"The dotted line shows the national rate of {national_late:.1f}%.")
 with scene("story3-regions", "story-3", "Late delivery rate by region", finding):
     fig = px.bar(by_region, x="pct_late", y="Region", orientation="h",
                  text=by_region["pct_late"].map("{:.1f}%".format), custom_data=["orders", "late_orders"])
@@ -516,11 +513,12 @@ with scene("story3-regions", "story-3", "Late delivery rate by region", finding)
 by_state = by_state.sort_values("pct_late")
 above = int((by_state["pct_late"] > national_late).sum())
 small = by_state[by_state["orders"] < 100]
-small_note = (" Treat " + names([f"{r.customer_state} ({r.orders} orders)" for r in small.itertuples()])
-              + " with care, as the sample is small." if len(small) else "")
+small_note = (" " + names(list(small["customer_state"])) + " have fewer than 100 orders each, so their rates "
+              "are less reliable." if len(small) > 1 else f" {small['customer_state'].iloc[0]} has fewer than 100 "
+              "orders, so its rate is less reliable." if len(small) == 1 else "")
 with scene("story3-states", "story-3", "States ranked by late delivery rate",
-           f"{above} of {len(by_state)} states are above the national rate of {national_late:.1f}% (dotted line)."
-           + small_note):
+           f"{above} of {len(by_state)} states are above the national rate of {national_late:.1f}%, shown by the "
+           f"dotted line." + small_note):
     fig = px.bar(by_state, x="pct_late", y="customer_state", orientation="h",
                  text=by_state["pct_late"].map("{:.1f}%".format), custom_data=["orders", "late_orders"])
     fig.update_traces(marker_color=[RED if v > national_late else EMERALD for v in by_state["pct_late"]],
@@ -544,10 +542,14 @@ promise["pct_late"] = promise["pct_late"] * 100
 if len(promise) >= 5:
     r = promise["buffer"].corr(promise["pct_late"])
     by_buffer = promise.sort_values("buffer")
-    with scene("story3-buffer", "story-3", "Are remote states more affected? Delivery buffer vs late delivery rate",
-               f"Buffer = average estimated minus average actual delivery days. Remote states get long estimates, "
-               f"so distance alone does not make them late. The smallest buffers "
-               f"({names(by_buffer['customer_state'].head(3))}) go with the highest late rates (r = {r:.2f})."):
+    longest = by_buffer.tail(3).iloc[::-1]
+    longest_label = "Remote northern states" if longest["region"].eq("North").all() else "States"
+    with scene("story3-buffer", "story-3", "Delivery buffer vs late delivery rate, by state",
+               f"{longest_label} {names(longest['customer_state'])} have the longest buffers and "
+               f"{'low' if longest['pct_late'].mean() < national_late else 'high'} late rates. "
+               f"{names(by_buffer['customer_state'].head(3))} have the shortest buffers and "
+               f"{'the highest' if by_buffer.head(3)['pct_late'].mean() > national_late else 'low'} late rates "
+               f"(r = {r:.2f})."):
         promise["group"] = promise["pct_late"].gt(national_late).map(
             {True: "Above the national late rate", False: "At or below the national late rate"})
         fig = px.scatter(promise, x="buffer", y="pct_late", size="orders", text="customer_state", color="group",
@@ -559,7 +561,7 @@ if len(promise) >= 5:
                                         "<br>Estimated: %{customdata[0]:.1f} days, actual: %{customdata[1]:.1f} days"
                                         "<br>Orders: %{customdata[2]:,}<extra></extra>")
         fig = style(fig, height=540)
-        fig.update_xaxes(title_text="Delivery buffer (days)", showgrid=True)
+        fig.update_xaxes(title_text="Delivery buffer: average estimated minus actual delivery days", showgrid=True)
         fig.update_yaxes(title_text="Late delivery rate (%)", ticksuffix="%", showgrid=True)
         fig.update_layout(showlegend=True, legend=dict(orientation="h", y=1.06, x=0, title_text="", font_size=14))
         show(fig)
@@ -568,8 +570,10 @@ if len(promise) >= 5:
 scores = reviewed.groupby("Delivery_Status")["review_score"].agg(["mean", "size"]).reindex(status_order).dropna()
 s = scores["mean"]
 if {"On Time", "Super Late"}.issubset(s.index):
-    finding = (f"On-time orders average {s['On Time']:.2f} stars. Late orders average "
-               f"{s.get('Late', float('nan')):.2f} and super late orders {s['Super Late']:.2f}.")
+    finding = (f"On-time orders average {s['On Time']:.2f} stars, late orders {s.get('Late', float('nan')):.2f} "
+               f"and super late orders {s['Super Late']:.2f}."
+               + (" Each step of delay costs more than a star." if "Late" in s.index
+                  and s["On Time"] - s["Late"] > 1 and s["Late"] - s["Super Late"] > 1 else ""))
 else:
     finding = "Average review score for each delivery status."
 with scene("story4-status", "story-4", "Average review score: on-time vs late orders", finding, anchor=True):
@@ -589,11 +593,11 @@ by_day = reviewed.groupby("Days_Late").agg(orders=("review_score", "size"), avg_
 by_day = by_day[by_day["Days_Late"].between(-20, 20) & (by_day["orders"] >= 30)]
 day = by_day.set_index("Days_Late")["avg_score"]
 if {0, 7}.issubset(day.index):
-    finding = (f"Scores stay flat for orders that arrive early, then fall as soon as an order is late: "
-               f"{day[0]:.2f} stars on the estimated date, {day[7]:.2f} at 7 days late. "
-               f"Days with fewer than 30 reviews are not shown.")
+    early_avg = by_day.loc[by_day["Days_Late"] < 0, "avg_score"].mean()
+    finding = (f"The average score drops from {day[0]:.2f} on the estimated date to {day[7]:.2f} at 7 days late. "
+               f"Orders that arrive early stay at about {early_avg:.1f} stars.")
 else:
-    finding = "Average review score for each day of delay. Days with fewer than 30 reviews are not shown."
+    finding = "Average review score for each day of delay."
 with scene("story4-delay", "story-4", "Delivery delay (days) vs average review score", finding):
     fig = go.Figure()
     for part, color in [(by_day[by_day["Days_Late"] <= 0], EMERALD), (by_day[by_day["Days_Late"] >= 0], RED)]:
@@ -614,8 +618,9 @@ with scene("story4-delay", "story-4", "Delivery delay (days) vs average review s
 share_orders = reviewed["Is_Late"].mean() * 100
 share_bad = reviewed.loc[reviewed["Is_Low_Score"] == 1, "Is_Late"].mean() * 100
 with scene("story4-share", "story-4", "Share of late orders: all reviews vs 1-2 star reviews",
-           f"Late orders (late and super late) are {share_orders:.1f}% of all reviewed orders but "
-           f"{share_bad:.1f}% of 1-2 star reviews, about {share_bad / share_orders:.0f} times their share."):
+           f"Late orders are {share_orders:.1f}% of reviewed orders and {share_bad:.1f}% of 1-2 star reviews. "
+           f"They appear in bad reviews about {share_bad / share_orders:.0f} times more often than their share "
+           f"of orders."):
     shares = pd.DataFrame({"group": ["All reviewed orders", "1-2 star reviews"], "share": [share_orders, share_bad]})
     fig = px.bar(shares.iloc[::-1], x="share", y="group", orientation="h",
                  text=shares.iloc[::-1]["share"].map("{:.1f}%".format))
@@ -632,9 +637,13 @@ if len(monthly) >= 3:
     peak_late = monthly.loc[monthly["late"].idxmax()]
     peak_low = monthly.loc[monthly["low"].idxmax()]
     with scene("story4-monthly", "story-4", "Monthly late delivery rate and 1-2 star review rate",
-               f"The two rates move together. The late delivery rate peaked at {peak_late['late'] * 100:.1f}% in "
-               f"{month_name(peak_late['purchase_month'])}, and the 1-2 star rate at {peak_low['low'] * 100:.1f}% "
-               f"in {month_name(peak_low['purchase_month'])}. Months with fewer than 100 reviews are excluded."):
+               (f"Both rates peaked in {month_name(peak_late['purchase_month'])}: "
+                f"{peak_late['late'] * 100:.1f}% late and {peak_late['low'] * 100:.1f}% 1-2 star reviews. "
+                f"The yellow bands mark November 2017 (Black Friday) and February-March 2018, when both rose together."
+                if peak_late["purchase_month"] == peak_low["purchase_month"] else
+                f"The late delivery rate peaked in {month_name(peak_late['purchase_month'])} "
+                f"({peak_late['late'] * 100:.1f}%) and the 1-2 star rate in "
+                f"{month_name(peak_low['purchase_month'])} ({peak_low['low'] * 100:.1f}%).")):
         monthly["month"] = pd.PeriodIndex(monthly["purchase_month"], freq="M").to_timestamp()
         fig = go.Figure()
         for column, name, color in [("low", "1-2 star review rate", FOREST), ("late", "Late delivery rate", RED)]:
@@ -658,14 +667,14 @@ cat = categories.set_index("category")
 nat_states = late_rate_by(orders, "customer_state")["pct_late"]
 compare = ""
 if {"Office furniture", "Electronics"}.issubset(cat.index):
-    compare = (f"Furniture is not much harder to ship than electronics: office furniture is late "
-               f"{cat.loc['Office furniture', 'pct_late']:.1f}% of the time and electronics "
-               f"{cat.loc['Electronics', 'pct_late']:.1f}%. ")
+    lowest = categories.sort_values("avg_score").iloc[0]
+    compare = (f"Office furniture ({cat.loc['Office furniture', 'pct_late']:.1f}% late) and electronics "
+               f"({cat.loc['Electronics', 'pct_late']:.1f}%) have similar late delivery rates, and "
+               f"{lowest['category'].lower()} has the lowest average score ({lowest['avg_score']:.2f}). ")
 with scene("bonus-categories", "bonus", "Product categories in English: late delivery rate and review score",
-           f"{compare}Late rates vary less by category ({categories['pct_late'].min():.1f}% to "
-           f"{categories['pct_late'].max():.1f}%) than by state ({nat_states.min():.1f}% to {nat_states.max():.1f}%), "
-           f"so location matters more than product. {len(categories)} categories with 300+ orders, translated "
-           f"from Portuguese. National data.", anchor=True):
+           f"{compare}Category names are translated from Portuguese, and only categories with 300+ orders are "
+           f"shown (national data).",
+           anchor=True):
     metric = st.segmented_control(
         "Compare categories by", ["Late delivery rate", "Average review score"],
         default="Late delivery rate", key="category_metric",
@@ -709,10 +718,9 @@ groups = (
 groups["pct_low"] = groups["pct_low"] * 100
 g = groups.set_index("group")["pct_low"]
 if {"On time, multiple sellers", "On time, single seller"}.issubset(g.index):
-    finding = (f"On-time orders with products from multiple sellers get a 1-2 star review "
-               f"{g['On time, multiple sellers']:.1f}% of the time, against {g['On time, single seller']:.1f}% for "
-               f"single-seller orders. They ship as separate packages, so part of the order can be missing "
-               f"on the delivery date.")
+    finding = (f"On-time orders from multiple sellers get a 1-2 star review {g['On time, multiple sellers']:.1f}% "
+               f"of the time, compared with {g['On time, single seller']:.1f}% for single-seller orders. These "
+               f"orders arrive in separate packages, so part of the order can still be missing on the delivery date.")
 else:
     finding = "Share of orders in each group that received a 1-2 star review."
 with scene("choice-sellers", "choice", "1-2 star review rate by delivery status and number of sellers",
@@ -728,9 +736,9 @@ with scene("choice-sellers", "choice", "1-2 star review rate by delivery status 
 topics = complaints.sort_values("pct_of_bad_comments")
 top_topic = topics.iloc[-1]
 with scene("choice-topics", "choice", "Topics in 1-2 star review comments",
-           f"{top_topic['topic']} is the most common topic, in {top_topic['pct_of_bad_comments']:.0f}% of comments. "
-           f"The rest are about sellers and products. Topics are matched with Portuguese keywords and a comment "
-           f"can match more than one. National data."):
+           f"{top_topic['topic']} is the most common topic, in {top_topic['pct_of_bad_comments']:.0f}% of 1-2 star "
+           f"comments. Topics were found with Portuguese keywords, and a comment can mention more than one "
+           f"(national data)."):
     fig = px.bar(topics, x="pct_of_bad_comments", y="topic", orientation="h",
                  text=topics["pct_of_bad_comments"].map("{:.0f}%".format))
     fig.update_traces(marker_color=[RED if t == top_topic["topic"] else FOREST for t in topics["topic"]],
@@ -750,21 +758,20 @@ nat_sellers = nat_on_time.groupby("Seller_Type")["Is_Low_Score"].mean() * 100
 
 findings = [
     (f"{nat_region['Northeast']:.1f}%", RED,
-     f"of Northeast orders were delivered late, {nat_region['Northeast'] / national_late:.1f} times the national "
-     f"rate of {national_late:.1f}%. {names(nat_buffer.index[:3])} have the shortest gap between estimated and "
-     f"actual delivery time, and the highest late rates."),
+     f"of Northeast orders were delivered late, against {national_late:.1f}% nationally. "
+     f"{names(nat_buffer.index[:3])} have the shortest delivery buffers."),
     (f"{-orders['Days_Late'].median():.0f} days", EMERALD,
-     "is how early the median order arrives compared with its estimated date. Most customers are given a "
-     "generous date, so late deliveries come mainly from a small group of states."),
+     "is how early the median order arrives before its estimated date, so most estimates are generous."),
     (f"{nat_score[False]:.2f} / {nat_score[True]:.2f}", FOREST,
-     f"is the average review score for on-time / late orders. Late orders are {nat_share_orders:.1f}% of reviewed "
-     f"orders but {nat_share_bad:.1f}% of 1-2 star reviews."),
+     "is the average review score for on-time / late orders."),
+    (f"{nat_share_bad:.1f}%", RED,
+     f"of 1-2 star reviews are for late orders, which are {nat_share_orders:.1f}% of reviewed orders."),
     (f"{nat_sellers['Several sellers']:.1f}%", RED,
-     f"of on-time orders with products from multiple sellers get a 1-2 star review, compared with "
-     f"{nat_sellers['One seller']:.1f}% of single-seller orders."),
+     f"of on-time orders from multiple sellers get a 1-2 star review, against "
+     f"{nat_sellers['One seller']:.1f}% for single-seller orders."),
 ]
 with scene("findings", "conclusion", "Key findings",
-           "Based on all delivered orders. These figures do not change with the filters.", anchor=True):
+           "All delivered orders, national data.", anchor=True):
     st.markdown("".join(
         f'<div class="finding"><span class="num" style="color:{color}">{num}</span><p class="txt">{txt}</p></div>'
         for num, color, txt in findings
@@ -778,17 +785,18 @@ with st.container(key="scene-recommendations"):
     html("Recommendations for Veridi Logistics", "headline")
     recs = [
         ("event_upcoming", "Extend estimated delivery dates for Northeast states",
-         f"{names(nat_buffer.index[:3])} have the shortest delivery buffers. Add days to their estimates and "
-         f"review carrier performance on these routes.", "Story 2 and Story 3"),
+         f"{names(nat_buffer.index[:3])} have the shortest delivery buffers and the highest late rates. Add days "
+         f"to their estimates and review carriers on these routes.", "Story 3"),
         ("local_shipping", "Plan carrier capacity before peak periods",
          "Late deliveries and 1-2 star reviews rose together in November 2017 and February-March 2018. Add "
-         "capacity and extra days to estimates ahead of Black Friday and similar peaks.", "Story 4"),
+         "carrier capacity and extra days to estimates before Black Friday and other peaks.", "Story 4"),
         ("package_2", "Track multi-seller orders as one delivery",
-         "Give each package its own estimated date, and mark the order as delivered only when every package "
-         "has arrived.", "Candidate's Choice"),
+         "Give each package its own estimated date and mark the order delivered only when all packages "
+         "arrive.", "Candidate's Choice"),
         ("storefront", "Follow up with sellers who get repeated complaints",
-         "Returns and refunds, missing items and wrong items are the main topics in 1-2 star comments on "
-         "orders that arrived on time.", "Candidate's Choice"),
+         "Refunds, missing items and wrong items are the main complaints on orders that arrived on time. "
+         "Flag sellers who get these complaints repeatedly.",
+         "Candidate's Choice"),
     ]
     st.markdown('<div class="recs">' + "".join(
         f'<div><span class="ms">{icon_name}</span><p class="what">{what}</p><p class="why">{why}</p>'
@@ -803,8 +811,9 @@ st.markdown(
 "delivered" and a customer delivery date ({len(orders):,} orders). Days_Difference = estimated delivery date minus
 actual delivery date; delivery delay is the same value with the sign reversed. On time: delivered on or before the
 estimated date. Late: 1-5 days after. Super late: more than 5 days after. Late delivery rate includes late and super
-late orders. Review figures use each order's most recent review; 1-2 star reviews count as negative. Results show
-associations, not proven causes. <a href="{REPO_URL}">Notebook and code on GitHub</a>.</p>
+late orders. Review figures use each order's most recent review. The delay histogram shows orders from 45 days
+early to 25 days late. Days with fewer than 30 reviews and months with fewer than 100 reviews are left out of the
+score and monthly charts. Results show associations, not proven causes. <a href="{REPO_URL}">Notebook and code on GitHub</a>.</p>
 </div>""",
     unsafe_allow_html=True,
 )
